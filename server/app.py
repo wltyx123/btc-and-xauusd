@@ -5,6 +5,7 @@
 """
 
 import os
+import time
 
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -14,11 +15,16 @@ from server.wave_parser import (
     parse_holdings, parse_action_items, parse_daily_logs,
     load_backtest, get_update_date,
 )
+from server.strategy_eval import evaluate_holdings
 
 app = FastAPI(title="波浪交易看板")
 
 _template_dir = os.path.join(os.path.dirname(__file__), "templates")
 _jinja_env = Environment(loader=FileSystemLoader(_template_dir), autoescape=True)
+
+# 简单内存缓存，TTL 300秒，避免每次刷新都重新拉取数据
+_cache: dict = {"data": None, "ts": 0}
+_CACHE_TTL = 300
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -42,6 +48,13 @@ def stock_dashboard():
 
     death_stocks = [h["name"] for h in holdings if h["is_death"]]
 
+    # 四战法实时评估（缓存5分钟，避免每次刷新都重新拉数据）
+    now = time.time()
+    if _cache["data"] is None or now - _cache["ts"] > _CACHE_TTL:
+        _cache["data"] = evaluate_holdings(holdings)
+        _cache["ts"] = now
+    strategy_eval = _cache["data"]
+
     template = _jinja_env.get_template("wave.html")
     return HTMLResponse(template.render(
         holdings=holdings,
@@ -52,6 +65,7 @@ def stock_dashboard():
         cash_pct=cash_pct,
         cash_alert_level=cash_alert_level,
         death_stocks=death_stocks,
+        strategy_eval=strategy_eval,
     ))
 
 

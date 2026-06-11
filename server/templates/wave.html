@@ -90,6 +90,34 @@ tr.bt-total { font-weight:700; border-top:2px solid var(--border); }
   .cards { grid-template-columns:repeat(2,1fr); }
   body { padding:8px; }
 }
+
+/* ── 四战法实时信号 ── */
+.s4-wrap { margin:12px 0; }
+.s4-stock { background:var(--surface); border:1px solid var(--border); border-radius:8px; margin-bottom:8px; overflow:hidden; }
+.s4-header { display:flex; align-items:center; gap:8px; padding:8px 12px; cursor:pointer; user-select:none; }
+.s4-header:hover { background:rgba(255,255,255,.03); }
+.s4-header .arrow { color:var(--text2); font-size:.75em; transition:transform .2s; }
+.s4-header.open .arrow { transform:rotate(90deg); }
+.s4-stock-name { font-weight:700; font-size:.9em; min-width:70px; }
+.s4-stock-code { font-size:.72em; color:var(--text2); }
+.s4-verdicts { display:flex; gap:4px; flex-wrap:wrap; margin-left:auto; }
+.s4-v { font-size:.68em; padding:2px 7px; border-radius:10px; font-weight:600; white-space:nowrap; }
+.s4-v-buy { background:var(--green-bg); color:var(--green); }
+.s4-v-hold { background:rgba(59,130,246,.12); color:var(--blue); }
+.s4-v-wait { background:var(--amber-bg); color:var(--amber); }
+.s4-v-sell { background:var(--red-bg); color:var(--red); }
+.s4-body { border-top:1px solid var(--border); padding:0; }
+.s4-strategy { padding:10px 12px; border-bottom:1px solid rgba(45,49,72,.3); }
+.s4-strategy:last-child { border-bottom:none; }
+.s4-strategy-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
+.s4-strategy-name { font-weight:600; font-size:.85em; }
+.s4-strategy-verdict { font-size:.75em; font-weight:600; }
+.s4-strategy-detail { font-size:.78em; color:var(--text2); margin-bottom:6px; }
+.s4-indicators { display:flex; flex-wrap:wrap; gap:3px 10px; font-size:.72em; color:var(--text2); }
+.s4-indicators span { white-space:nowrap; }
+.s4-ind-true { color:var(--green); }
+.s4-ind-false { color:var(--text2); opacity:.5; }
+.s4-error { font-size:.78em; color:var(--red); padding:8px 12px; }
 </style>
 </head>
 <body>
@@ -136,6 +164,61 @@ tr.bt-total { font-weight:700; border-top:2px solid var(--border); }
   🚨 死叉持仓: {{ death_stocks | join('、') }} — 严格执行止损，不加仓
 </div>
 {% endif %}
+
+<!-- ════════ 四战法实时信号 ════════ -->
+<h2>🔍 四战法实时信号</h2>
+<div class="s4-wrap">
+{% for ev in strategy_eval %}
+  {% set code = ev.code %}
+  {% set name = ev.name %}
+  <div class="s4-stock">
+    <div class="s4-header" onclick="toggleS4(this)">
+      <span class="arrow">▸</span>
+      <span class="s4-stock-name">{{ name }}</span>
+      <span class="s4-stock-code">{{ code }}</span>
+      <span class="s4-verdicts">
+        {% for sk, sv in ev.strategies.items() %}
+          <span class="s4-v s4-v-{{ sv.action }}">{{ sk[:2] }}:{{ sv.verdict }}</span>
+        {% endfor %}
+      </span>
+    </div>
+    {% if ev.error %}
+      <div class="s4-error">⚠ {{ ev.error }}</div>
+    {% else %}
+      <div class="s4-body" style="display:none">
+      {% for sk, sv in ev.strategies.items() %}
+        <div class="s4-strategy">
+          <div class="s4-strategy-header">
+            <span class="s4-strategy-name">{{ sk }}</span>
+            <span class="s4-strategy-verdict s4-v s4-v-{{ sv.action }}">{{ sv.verdict }}</span>
+          </div>
+          <div class="s4-strategy-detail">{{ sv.detail }}</div>
+          <div class="s4-indicators">
+          {% for ik, iv in sv.indicators.items() %}
+            {% if iv is boolean %}
+              <span class="{{ 's4-ind-true' if iv else 's4-ind-false' }}">{{ ik }}={{ '✓' if iv else '✗' }}</span>
+            {% else %}
+              <span>{{ ik }}={{ iv }}</span>
+            {% endif %}
+          {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+{% endfor %}
+</div>
+
+<script>
+function toggleS4(el){
+  el.classList.toggle('open');
+  var body = el.nextElementSibling;
+  if(body && body.classList.contains('s4-body')){
+    body.style.display = body.style.display === 'none' ? 'block' : 'none';
+  }
+}
+</script>
 
 <!-- ════════ 策略与回测摘要 ════════ -->
 <h2>🎯 策略与回测摘要</h2>
